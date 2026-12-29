@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information and brand verification state for TraceSeal",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["manufacturer", "customer", "admin"] },
+        "walletAddress": { "type": "string", "maxLength": 100 },
+        "isVerifiedBrand": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Registered product details, QR seal, anti-clone telemetry, and ownership claim",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 100 },
+        "batchNumber": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "manufacturerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "manufacturerName": { "type": "string", "maxLength": 120 },
+        "manufacturerVerified": { "type": "boolean" },
+        "manufacturedDate": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "originCountry": { "type": "string", "maxLength": 100 },
+        "price": { "type": "number" },
+        "blockchainTxHash": { "type": "string", "maxLength": 128 },
+        "blockchainStatus": { "type": "string", "enum": ["pending", "confirmed", "failed"] },
+        "sealStatus": { "type": "string", "enum": ["active", "revoked", "recalled"] },
+        "recallReason": { "type": "string", "maxLength": 500 },
+        "qrCodeData": { "type": "string", "maxLength": 100000 },
+        "qrCodeUrl": { "type": "string", "maxLength": 500 },
+        "isAuthentic": { "type": "boolean" },
+        "scanCount": { "type": "number" },
+        "maxAllowedScans": { "type": "number" },
+        "anomalyFlagged": { "type": "boolean" },
+        "anomalyReason": { "type": "string", "maxLength": 300 },
+        "lastScanCity": { "type": "string", "maxLength": 100 },
+        "lastScanCountry": { "type": "string", "maxLength": 100 },
+        "lastScanAt": { "type": "string", "format": "date-time" },
+        "claimedBy": { "type": "string", "maxLength": 128 },
+        "claimedByName": { "type": "string", "maxLength": 120 },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "name", "batchNumber", "manufacturerId", "manufacturedDate", "createdAt", "updatedAt"]
+    },
+    "SupplyChain": {
+      "title": "SupplyChain",
+      "description": "Immutable supply chain checkpoint entries",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stage": { "type": "string", "enum": ["manufactured", "warehouse", "shipped", "retailer", "sold"] },
+        "handledBy": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "blockchainTxHash": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "stage", "timestamp"]
+    },
+    "ScanLog": {
+      "title": "ScanLog",
+      "description": "Audit log of customer QR verification scans and clone anomaly detection",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "manufacturerId": { "type": "string", "maxLength": 128 },
+        "scannedBy": { "type": "string", "maxLength": 128 },
+        "scanLocation": {
+          "type": "object",
+          "properties": {
+            "city": { "type": "string", "maxLength": 100 },
+            "country": { "type": "string", "maxLength": 100 },
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "deviceInfo": { "type": "string", "maxLength": 500 },
+        "verificationResult": { "type": "string", "enum": ["authentic", "fake", "not_found"] },
+        "anomalyDetected": { "type": "boolean" },
+        "anomalyReason": { "type": "string", "maxLength": 300 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "verificationResult", "timestamp"]
+    },
+    "CounterfeitReport": {
+      "title": "CounterfeitReport",
+      "description": "Buyer-submitted counterfeit or suspicious product reports",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 200 },
+        "manufacturerId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "enum": ["unregistered_qr", "suspected_clone", "tampered_seal", "suspicious_seller", "recalled_sale"] },
+        "storeName": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "reportedBy": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["open", "investigating", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "GlobalStats": {
+      "title": "GlobalStats",
+      "description": "Aggregate public platform verification counters",
+      "type": "object",
+      "properties": {
+        "totalProducts": { "type": "number" },
+        "authenticScans": { "type": "number" },
+        "fakeScans": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalProducts", "authenticScans", "fakeScans", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and brand verification isolated by UID"
+    },
+    "products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Registered product catalog with seal status and claim tracking"
+    },
+    "supplychain/{stepId}": {
+      "schema": { "$ref": "#/entities/SupplyChain" },
+      "description": "Supply chain tracking steps linked to products"
+    },
+    "scanlogs/{logId}": {
+      "schema": { "$ref": "#/entities/ScanLog" },
+      "description": "Verification scan logs with anomaly flags"
+    },
+    "reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CounterfeitReport" },
+      "description": "Customer-submitted counterfeit and tampered-seal reports"
+    },
+    "stats/{statId}": {
+      "schema": { "$ref": "#/entities/GlobalStats" },
+      "description": "Aggregate public verification stats"
+    }
+  }
+}

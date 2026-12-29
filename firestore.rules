@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAuth() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedAuth() &&
+        request.auth.token.email == "manojkangokar23@gmail.com";
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isManufacturer() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manufacturer' &&
+         (!('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'suspended'))
+      );
+    }
+
+    function isVerifiedManufacturerAccount(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+        get(/databases/$(database)/documents/users/$(uid)).data.isVerifiedBrand == true;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 254 && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'role', 'walletAddress', 'isVerifiedBrand', 'accountStatus', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['manufacturer', 'customer', 'admin'] &&
+             (!('walletAddress' in data) || (data.walletAddress is string && data.walletAddress.size() <= 100)) &&
+             (!('isVerifiedBrand' in data) || data.isVerifiedBrand is bool) &&
+             (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended']) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['productId', 'name', 'batchNumber', 'manufacturerId', 'manufacturedDate', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'productId', 'name', 'description', 'category', 'batchNumber',
+               'manufacturerId', 'manufacturerName', 'manufacturerVerified',
+               'manufacturedDate', 'expiryDate', 'originCountry', 'price',
+               'blockchainTxHash', 'blockchainStatus', 'sealStatus', 'recallReason',
+               'qrCodeData', 'qrCodeUrl', 'isAuthentic', 'scanCount', 'maxAllowedScans',
+               'anomalyFlagged', 'anomalyReason', 'lastScanCity', 'lastScanCountry', 'lastScanAt',
+               'claimedBy', 'claimedByName', 'claimedAt', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.productId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 100)) &&
+             data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 100 &&
+             isValidId(data.manufacturerId) &&
+             (!('manufacturerName' in data) || (data.manufacturerName is string && data.manufacturerName.size() <= 120)) &&
+             (!('manufacturerVerified' in data) || data.manufacturerVerified is bool) &&
+             data.manufacturedDate is timestamp &&
+             (!('expiryDate' in data) || data.expiryDate == null || data.expiryDate is timestamp) &&
+             (!('originCountry' in data) || (data.originCountry is string && data.originCountry.size() <= 100)) &&
+             (!('price' in data) || (data.price is number && data.price >= 0)) &&
+             (!('blockchainTxHash' in data) || (data.blockchainTxHash is string && data.blockchainTxHash.size() <= 128)) &&
+             (!('blockchainStatus' in data) || data.blockchainStatus in ['pending', 'confirmed', 'failed']) &&
+             (!('sealStatus' in data) || data.sealStatus in ['active', 'revoked', 'recalled']) &&
+             (!('recallReason' in data) || (data.recallReason is string && data.recallReason.size() <= 500)) &&
+             (!('qrCodeData' in data) || (data.qrCodeData is string && data.qrCodeData.size() <= 100000)) &&
+             (!('qrCodeUrl' in data) || (data.qrCodeUrl is string && data.qrCodeUrl.size() <= 500)) &&
+             (!('isAuthentic' in data) || data.isAuthentic is bool) &&
+             (!('scanCount' in data) || (data.scanCount is int && data.scanCount >= 0)) &&
+             (!('maxAllowedScans' in data) || (data.maxAllowedScans is int && data.maxAllowedScans >= 1 && data.maxAllowedScans <= 10000)) &&
+             (!('anomalyFlagged' in data) || data.anomalyFlagged is bool) &&
+             (!('anomalyReason' in data) || (data.anomalyReason is string && data.anomalyReason.size() <= 300)) &&
+             (!('lastScanCity' in data) || (data.lastScanCity is string && data.lastScanCity.size() <= 100)) &&
+             (!('lastScanCountry' in data) || (data.lastScanCountry is string && data.lastScanCountry.size() <= 100)) &&
+             (!('lastScanAt' in data) || data.lastScanAt == null || data.lastScanAt is timestamp) &&
+             (!('claimedBy' in data) || data.claimedBy == null || isValidId(data.claimedBy)) &&
+             (!('claimedByName' in data) || (data.claimedByName is string && data.claimedByName.size() <= 120)) &&
+             (!('claimedAt' in data) || data.claimedAt == null || data.claimedAt is timestamp) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSupplyChain(data) {
+      return data.keys().hasAll(['productId', 'stage', 'timestamp']) &&
+             data.keys().hasOnly(['productId', 'stage', 'handledBy', 'location', 'notes', 'blockchainTxHash', 'timestamp']) &&
+             isValidId(data.productId) &&
+             data.stage in ['manufactured', 'warehouse', 'shipped', 'retailer', 'sold'] &&
+             (!('handledBy' in data) || (data.handledBy is string && data.handledBy.size() <= 120)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             (!('blockchainTxHash' in data) || (data.blockchainTxHash is string && data.blockchainTxHash.size() <= 128)) &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidScanLocation(loc) {
+      return loc is map &&
+             loc.keys().hasOnly(['city', 'country', 'lat', 'lng']) &&
+             (!('city' in loc) || (loc.city is string && loc.city.size() <= 100)) &&
+             (!('country' in loc) || (loc.country is string && loc.country.size() <= 100)) &&
+             (!('lat' in loc) || loc.lat is number) &&
+             (!('lng' in loc) || loc.lng is number);
+    }
+
+    function isValidScanLog(data) {
+      return data.keys().hasAll(['productId', 'verificationResult', 'timestamp']) &&
+             data.keys().hasOnly(['productId', 'manufacturerId', 'scannedBy', 'scanLocation', 'deviceInfo', 'verificationResult', 'anomalyDetected', 'anomalyReason', 'timestamp']) &&
+             isValidId(data.productId) &&
+             (!('manufacturerId' in data) || data.manufacturerId == null || isValidId(data.manufacturerId)) &&
+             (!('scannedBy' in data) || data.scannedBy == null || isValidId(data.scannedBy)) &&
+             (!('scanLocation' in data) || data.scanLocation == null || isValidScanLocation(data.scanLocation)) &&
+             (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 500)) &&
+             data.verificationResult in ['authentic', 'fake', 'not_found'] &&
+             (!('anomalyDetected' in data) || data.anomalyDetected is bool) &&
+             (!('anomalyReason' in data) || (data.anomalyReason is string && data.anomalyReason.size() <= 300)) &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reportId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'reportId', 'productId', 'productName', 'manufacturerId',
+               'reason', 'storeName', 'city', 'country', 'notes',
+               'reportedBy', 'reporterName', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.reportId) &&
+             (!('productId' in data) || data.productId == null || (data.productId is string && data.productId.size() <= 128)) &&
+             (!('productName' in data) || (data.productName is string && data.productName.size() <= 200)) &&
+             (!('manufacturerId' in data) || data.manufacturerId == null || isValidId(data.manufacturerId)) &&
+             data.reason in ['unregistered_qr', 'suspected_clone', 'tampered_seal', 'suspicious_seller', 'recalled_sale'] &&
+             (!('storeName' in data) || (data.storeName is string && data.storeName.size() <= 160)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 100)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('reportedBy' in data) || data.reportedBy == null || isValidId(data.reportedBy)) &&
+             (!('reporterName' in data) || (data.reporterName is string && data.reporterName.size() <= 120)) &&
+             data.status in ['open', 'investigating', 'resolved'] &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidStats(data) {
+      return data.keys().hasAll(['totalProducts', 'authenticScans', 'fakeScans', 'updatedAt']) &&
+             data.keys().hasOnly(['totalProducts', 'authenticScans', 'fakeScans', 'updatedAt']) &&
+             data.totalProducts is int && data.totalProducts >= 0 &&
+             data.authenticScans is int && data.authenticScans >= 0 &&
+             data.fakeScans is int && data.fakeScans >= 0 &&
+             data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        (incoming().role in ['customer', 'manufacturer'] || isAdmin()) &&
+        (!('isVerifiedBrand' in incoming()) || incoming().isVerifiedBrand == false || isAdmin()) &&
+        (!('accountStatus' in incoming()) || incoming().accountStatus == 'active' || isAdmin()) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().email == existing().email &&
+        (
+          isAdmin() ||
+          (isOwner(userId) &&
+           incoming().role == existing().role &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'walletAddress', 'updatedAt']))
+        );
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.manufacturerId == request.auth.uid || isAdmin());
+      allow create: if isManufacturer() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().productId == productId &&
+        incoming().manufacturerId == request.auth.uid &&
+        incoming().scanCount == 0 &&
+        (!('sealStatus' in incoming()) || incoming().sealStatus == 'active') &&
+        (!('anomalyFlagged' in incoming()) || incoming().anomalyFlagged == false) &&
+        (!('claimedBy' in incoming()) || incoming().claimedBy == null) &&
+        (!('claimedAt' in incoming()) || incoming().claimedAt == null) &&
+        (!('manufacturerVerified' in incoming()) || incoming().manufacturerVerified == false || isAdmin() || isVerifiedManufacturerAccount(request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().productId == existing().productId &&
+        incoming().manufacturerId == existing().manufacturerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isManufacturer() &&
+            existing().manufacturerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'description', 'category', 'originCountry', 'price',
+              'blockchainTxHash', 'blockchainStatus', 'sealStatus', 'recallReason',
+              'maxAllowedScans', 'anomalyFlagged', 'anomalyReason', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'scanCount', 'lastScanCity', 'lastScanCountry', 'lastScanAt',
+              'anomalyFlagged', 'anomalyReason', 'updatedAt'
+            ]) &&
+            incoming().scanCount == existing().scanCount + 1 &&
+            incoming().lastScanAt == request.time
+          ) ||
+          (
+            isVerifiedAuth() &&
+            (!('claimedBy' in existing()) || existing().claimedBy == null) &&
+            existing().isAuthentic == true &&
+            (!('sealStatus' in existing()) || existing().sealStatus == 'active') &&
+            incoming().claimedBy == request.auth.uid &&
+            incoming().claimedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['claimedBy', 'claimedByName', 'claimedAt', 'updatedAt'])
+          )
+        );
+    }
+
+    match /supplychain/{stepId} {
+      allow get: if isValidId(stepId);
+      allow list: if isValidId(resource.data.productId);
+      allow create: if isManufacturer() &&
+        isValidId(stepId) &&
+        isValidSupplyChain(incoming()) &&
+        incoming().timestamp == request.time &&
+        existsAfter(/databases/$(database)/documents/products/$(incoming().productId)) &&
+        (getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.manufacturerId == request.auth.uid || isAdmin());
+      allow update: if isAdmin() &&
+        isValidId(stepId) &&
+        isValidSupplyChain(incoming()) &&
+        incoming().productId == existing().productId;
+    }
+
+    match /scanlogs/{logId} {
+      allow get: if isValidId(logId) && (
+        isAdmin() ||
+        (isSignedIn() && (
+          existing().manufacturerId == request.auth.uid ||
+          (exists(/databases/$(database)/documents/products/$(existing().productId)) &&
+           get(/databases/$(database)/documents/products/$(existing().productId)).data.manufacturerId == request.auth.uid)
+        ))
+      );
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.manufacturerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) &&
+        isValidScanLog(incoming()) &&
+        (!('scannedBy' in incoming()) || incoming().scannedBy == null || (isSignedIn() && incoming().scannedBy == request.auth.uid)) &&
+        incoming().timestamp == request.time;
+      allow update: if isAdmin() && isValidId(logId) && isValidScanLog(incoming());
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() ||
+        (isSignedIn() && (existing().reportedBy == request.auth.uid || existing().manufacturerId == request.auth.uid))
+      );
+      allow list: if isSignedIn() && (
+        isBootstrappedAdmin() ||
+        resource.data.manufacturerId == request.auth.uid ||
+        resource.data.reportedBy == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reportId == reportId &&
+        incoming().status == 'open' &&
+        (!('reportedBy' in incoming()) || incoming().reportedBy == null || (isSignedIn() && incoming().reportedBy == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reportId == existing().reportId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (existing().manufacturerId == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+    }
+
+    match /stats/{statId} {
+      allow get: if statId == 'global';
+      allow create: if statId == 'global' &&
+        isValidStats(incoming()) &&
+        incoming().totalProducts <= 50 &&
+        incoming().authenticScans <= 1 &&
+        incoming().fakeScans <= 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if statId == 'global' &&
+        isValidStats(incoming()) &&
+        incoming().totalProducts >= existing().totalProducts &&
+        incoming().authenticScans >= existing().authenticScans &&
+        incoming().fakeScans >= existing().fakeScans &&
+        incoming().totalProducts <= existing().totalProducts + 50 &&
+        incoming().authenticScans <= existing().authenticScans + 1 &&
+        incoming().fakeScans <= existing().fakeScans + 1 &&
+        incoming().updatedAt == request.time;
+    }
+  }
+}

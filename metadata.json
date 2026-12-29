@@ -1,0 +1,5 @@
+{
+  "name": "Fake Product Detection by QR using Blockchain",
+  "description": "A blockchain-based platform for verifying product authenticity via unique QR codes and Ethereum smart contracts.",
+  "requestFramePermissions": ["camera"]
+}
